@@ -1,12 +1,17 @@
 package org.firstinspires.ftc.teamcode.mechanisms;
 
 
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.gamepad1;
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.telemetry;
+
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.Pinpointdrivers.GoBildaPinpointDriver;
 
 public class mecanumDrive {
@@ -14,7 +19,7 @@ public class mecanumDrive {
 
     private IMU imu ;
 
-    private GoBildaPinpointDriver odo ; // declare odometry computer
+    public GoBildaPinpointDriver odo ; // declare odometry computer
 
     public void init (HardwareMap hwmap ) {
 
@@ -34,11 +39,19 @@ public class mecanumDrive {
 
         //Odometry Computer Configuration
         odo.setOffsets(60.49,-88.296);
+        odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
+        odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.FORWARD);
+
+        //Odometry Starting Position( For now only Reset IMU)
+        odo.resetPosAndIMU();
+
+        telemetry.addData("Status", "Initialized");
 
         frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
 
         imu = hwmap.get(IMU.class, "imu");
 
@@ -72,19 +85,45 @@ public class mecanumDrive {
         backRightDrive.setPower(maxSpeed *( backRightPower / maxPower));
     }
 
-    public void driveFieldRelative ( double forward, double strafe, double rotate){
+    public void driveFieldRelative ( ){
 
-        double theta = Math.atan2(forward,strafe);
+        double forward, strafe,rotate, heading,cosAngle,sinAngle,globalStrafe, globalForward;
 
-        double r = Math.hypot(strafe, forward);
+        //setting gamestick controlls
+        forward = -gamepad1.left_stick_y;
+        strafe = gamepad1.left_stick_x;
+        rotate = gamepad1.right_stick_x;
 
-        theta = AngleUnit.normalizeRadians(theta- imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
+        // Making Math Easier
+        Pose2D pos = odo.getPosition();
+        heading = pos.getHeading(AngleUnit.RADIANS);
 
-        double newForward = r * Math.sin(theta);
-         double newStrafe = r * Math.cos(theta);
+        cosAngle = Math.cos(Math.PI /2) -heading;
+        sinAngle = Math.sin(Math.PI/2)-heading;
 
+        //Implementing Rotational Matrix
+        globalStrafe = -forward *sinAngle +strafe*cosAngle;
+        globalForward = forward *cosAngle+strafe*sinAngle;
 
-         this.drive( newForward, newStrafe, rotate);
+        double [] newWheelSpeeds = new double[4];
+
+        newWheelSpeeds[0] = globalForward + globalStrafe + rotate;
+        newWheelSpeeds[1] = globalForward - globalStrafe - rotate;
+        newWheelSpeeds[2] = globalForward - globalStrafe + rotate;
+        newWheelSpeeds[3] = globalForward + globalStrafe - rotate;
+
+        //setting new wheel values
+        frontLeftDrive.setPower(newWheelSpeeds[0]);
+        frontRightDrive.setPower(newWheelSpeeds[1]);
+        backLeftDrive.setPower(newWheelSpeeds[2]);
+        backRightDrive.setPower(newWheelSpeeds[3]);
+
+        telemetry.addData("Robot Xpos", pos.getX(DistanceUnit.MM));
+        telemetry.addData("Robot Ypos", pos.getY((DistanceUnit.MM)));
+        telemetry.addData("Robot HEading", heading);
+        telemetry.addData("Forward Speed", globalForward);
+        telemetry.addData("strafe Speed", globalStrafe);
+
 
     }
     public void resetHeading(){

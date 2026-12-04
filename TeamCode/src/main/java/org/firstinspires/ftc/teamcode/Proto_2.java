@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.mechanisms.mecanumDrive;
 public class Proto_2 extends OpMode {
 
     mecanumDrive drive = new mecanumDrive() ;
+
     Shooter shooter = new Shooter();
 
     hood hoodServo = new hood();
@@ -40,11 +41,16 @@ public class Proto_2 extends OpMode {
 
         intake.setPower(gamepad1.right_trigger- gamepad1.left_trigger);
 
-        forward = -gamepad1.left_stick_y;
-        strafe = -gamepad1.left_stick_x;
-        rotate = -gamepad1.right_stick_x;
+        //Drive Calling Code
+        drive.driveFieldRelative();
+        //
 
+        /*
+        forward = -gamepad1.left_stick_y;
+       strafe = -gamepad1.left_stick_x;
+        rotate = -gamepad1.right_stick_x;
         drive.drive(forward,strafe,rotate);
+         */
         if(gamepad1.a && !lastA){
             shooterOn = !shooterOn;
         }
@@ -70,6 +76,8 @@ public class Proto_2 extends OpMode {
         telemetry.addData("Shooter on", shooterOn);
         telemetry.addData("ShooterVelocity", shooter.getSpeed());
         telemetry.addData("Hood Position", hoodServo.getPosition());
+
+        drive.odo.update();
         telemetry.update();
 
 
