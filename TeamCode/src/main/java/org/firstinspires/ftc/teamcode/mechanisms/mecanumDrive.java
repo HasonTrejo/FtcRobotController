@@ -1,14 +1,11 @@
 package org.firstinspires.ftc.teamcode.mechanisms;
 
 
-import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.gamepad1;
-import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.telemetry;
-
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.IMU;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
@@ -17,11 +14,10 @@ import org.firstinspires.ftc.teamcode.Pinpointdrivers.GoBildaPinpointDriver;
 public class mecanumDrive {
     private DcMotor frontLeftDrive, backLeftDrive,frontRightDrive, backRightDrive;
 
-    private IMU imu ;
 
     public GoBildaPinpointDriver odo ; // declare odometry computer
 
-    public void init (HardwareMap hwmap ) {
+    public void init (HardwareMap hwmap, Telemetry telemetry) {
 
         odo = hwmap.get(GoBildaPinpointDriver.class ,"odo");
 
@@ -53,11 +49,11 @@ public class mecanumDrive {
         backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
 
-        imu = hwmap.get(IMU.class, "imu");
+        //imu = hwmap.get(IMU.class, "imu");
 
-        RevHubOrientationOnRobot revHubOrientation = new RevHubOrientationOnRobot( RevHubOrientationOnRobot.LogoFacingDirection.RIGHT, RevHubOrientationOnRobot.UsbFacingDirection.UP);
+       // RevHubOrientationOnRobot revHubOrientation = new RevHubOrientationOnRobot( RevHubOrientationOnRobot.LogoFacingDirection.RIGHT, RevHubOrientationOnRobot.UsbFacingDirection.UP);
 
-        imu.initialize(new IMU.Parameters(revHubOrientation));
+       // imu.initialize(new IMU.Parameters(revHubOrientation));
     }
 
     public void drive (double forward, double strafe, double rotate){
@@ -85,9 +81,12 @@ public class mecanumDrive {
         backRightDrive.setPower(maxSpeed *( backRightPower / maxPower));
     }
 
-    public void driveFieldRelative ( ){
+    public void driveFieldRelative (Gamepad gamepad1){
 
-        double forward, strafe,rotate, heading,cosAngle,sinAngle,globalStrafe, globalForward;
+        double forward, strafe,rotate, heading,cosAngle,sinAngle,globalStrafe, globalForward, maxPower;
+
+        maxPower =1.0 ;
+
 
         //setting gamestick controlls
         forward = -gamepad1.left_stick_y;
@@ -98,8 +97,8 @@ public class mecanumDrive {
         Pose2D pos = odo.getPosition();
         heading = pos.getHeading(AngleUnit.RADIANS);
 
-        cosAngle = Math.cos(Math.PI /2) -heading;
-        sinAngle = Math.sin(Math.PI/2)-heading;
+        cosAngle = Math.cos(Math.PI /2 - heading) ;
+        sinAngle = Math.sin(Math.PI/2 - heading);
 
         //Implementing Rotational Matrix
         globalStrafe = -forward *sinAngle +strafe*cosAngle;
@@ -112,21 +111,38 @@ public class mecanumDrive {
         newWheelSpeeds[2] = globalForward - globalStrafe + rotate;
         newWheelSpeeds[3] = globalForward + globalStrafe - rotate;
 
-        //setting new wheel values
-        frontLeftDrive.setPower(newWheelSpeeds[0]);
-        frontRightDrive.setPower(newWheelSpeeds[1]);
-        backLeftDrive.setPower(newWheelSpeeds[2]);
-        backRightDrive.setPower(newWheelSpeeds[3]);
+        for( double speed : newWheelSpeeds) {
+            maxPower = Math.max(maxPower, Math.abs(speed));
+        }
 
-        telemetry.addData("Robot Xpos", pos.getX(DistanceUnit.MM));
-        telemetry.addData("Robot Ypos", pos.getY((DistanceUnit.MM)));
-        telemetry.addData("Robot HEading", heading);
-        telemetry.addData("Forward Speed", globalForward);
-        telemetry.addData("strafe Speed", globalStrafe);
+        //setting new wheel values
+        frontLeftDrive.setPower(newWheelSpeeds[0]/maxPower);
+        frontRightDrive.setPower(newWheelSpeeds[1]/maxPower);
+        backLeftDrive.setPower(newWheelSpeeds[2]/maxPower);
+        backRightDrive.setPower(newWheelSpeeds[3]/maxPower);
+
+
+      //  telemetry.addData("Robot Xpos", pos.getX(DistanceUnit.MM));
+       // telemetry.addData("Robot Ypos", pos.getY((DistanceUnit.MM)));
+       // telemetry.addData("Robot HEading", heading);
+       // telemetry.addData("Forward Speed", globalForward);
+       // telemetry.addData("strafe Speed", globalStrafe);
+
+
+        //
+
 
 
     }
     public void resetHeading(){
-        imu.resetYaw();
+        Pose2D currentPos = odo.getPosition();
+        odo.setPosition(new Pose2D(
+                DistanceUnit.MM,
+                currentPos.getX(DistanceUnit.MM),
+                currentPos.getY(DistanceUnit.MM),
+                AngleUnit.RADIANS,
+                0.0
+        ));
     }
-}
+    }
+
